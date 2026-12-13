@@ -7,8 +7,8 @@ DEFAULT_I_AMP = 20.0
 DEFAULT_PF = 0.85
 DEFAULT_S_NOM = 30.0
 DEFAULT_S_MVA = round((math.sqrt(3) * DEFAULT_V_KV * DEFAULT_I_AMP) / 1000.0, 2)  # ~5.20 MVA
-DEFAULT_P_MW = round(DEFAULT_S_MVA * DEFAULT_PF, 2)  # ~4.42 MW
-DEFAULT_Q_MVAR = round(math.sqrt(max(0.0, DEFAULT_S_MVA**2 - DEFAULT_P_MW**2)), 2)  # ~2.74 MVAr
+DEFAULT_P_MW = -round(DEFAULT_S_MVA * DEFAULT_PF, 2)  # ~-4.42 MW (GI ujung)
+DEFAULT_Q_MVAR = round(math.sqrt(max(0.0, DEFAULT_S_MVA**2 - abs(DEFAULT_P_MW) ** 2)), 2)  # ~2.74 MVAr
 
 
 def _calc_from_pf(p_mw: float, pf: float, q_sign: int) -> tuple[float, float]:
@@ -33,7 +33,7 @@ def render_mvar_calculator():
     )
 
     st.title("⚡ Kalkulator Segitiga Daya")
-    st.caption("Kalkulator 3-Fasa (Konvensi Tanda SCADA): MW, MVAr, MVA, Arus (A), & Tegangan (kV)")
+    st.caption("Kalkulator 3-Fasa (GI Ujung / SCADA): MW, MVAr, MVA, Arus (A), & Tegangan (kV)")
     st.divider()
 
     col_input, col_result = st.columns([1, 1.3], gap="large")
@@ -49,6 +49,7 @@ def render_mvar_calculator():
     error_msg = ""
 
     scada_q_options = ["Positif (+MVAr)", "Negatif (-MVAr)"]
+    scada_p_options = ["Negatif (-MW)", "Positif (+MW)"]
 
     with col_input:
         st.subheader("1. Target & Parameter Input")
@@ -164,14 +165,14 @@ def render_mvar_calculator():
                 with c3:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c4:
-                    arah_p = st.selectbox("Tanda MW (SCADA):", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW (SCADA):", scada_p_options)
 
                 if abs(q_mvar) > s_mva:
                     valid = False
                     error_msg = f"|Q| ({abs(q_mvar):.2f} MVAr) tidak boleh melebihi S ({s_mva:.2f} MVA)."
                 else:
                     p_mag = math.sqrt(max(0.0, s_mva**2 - q_mvar**2))
-                    p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                    p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                     pf = (p_mag / s_mva) if s_mva > 0 else 1.0
                     i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
@@ -185,12 +186,12 @@ def render_mvar_calculator():
                 with c3:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c4:
-                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW:", scada_p_options)
                 with c5:
                     arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 p_mag = s_mva * pf
-                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                 q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
                 q_mvar = q_mag * _q_sign_from_scada(arah_q)
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
@@ -205,13 +206,13 @@ def render_mvar_calculator():
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
-                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW:", scada_p_options)
                 with c5:
                     arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 s_mva = (math.sqrt(3) * v_kv * i_amp) / 1000.0
                 p_mag = s_mva * pf
-                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                 q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
                 q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
@@ -234,13 +235,13 @@ def render_mvar_calculator():
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
-                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW:", scada_p_options)
                 with c5:
                     arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 s_mva = (math.sqrt(3) * v_kv * i_amp) / 1000.0
                 p_mag = s_mva * pf
-                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                 q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
                 q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
@@ -290,13 +291,13 @@ def render_mvar_calculator():
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
-                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW:", scada_p_options)
                 with c5:
                     arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
                 p_mag = s_mva * pf
-                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                 q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
                 q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
@@ -332,13 +333,13 @@ def render_mvar_calculator():
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
-                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                    arah_p = st.selectbox("Tanda MW:", scada_p_options)
                 with c5:
                     arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 v_kv = (s_mva * 1000.0) / (math.sqrt(3) * i_amp)
                 p_mag = s_mva * pf
-                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                p_mw = -p_mag if arah_p.startswith("Negatif") else p_mag
                 q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
                 q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
