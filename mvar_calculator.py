@@ -10,7 +10,7 @@ def render_mvar_calculator():
         layout="wide",
     )
 
-    st.title("⚡ Kalkulator Segitiga Daya (MVAr)")
+    st.title("⚡ Kalkulator Segitiga Daya")
     st.caption("Perhitungan Daya Reaktif (MVAr), Daya Semu (MVA), & Sisa Kapasitas Trafo Daya")
     st.divider()
 
