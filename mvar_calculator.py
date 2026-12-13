@@ -3,13 +3,18 @@ import plotly.graph_objects as go
 import streamlit as st
 
 
-def _calc_from_pf(p_mw: float, pf: float, lagging: bool) -> tuple[float, float]:
-    """Menghitung (s_mva, q_mvar) dari P (MW) dan Power Factor."""
+def _calc_from_pf(p_mw: float, pf: float, q_sign: int) -> tuple[float, float]:
+    """Menghitung (s_mva, q_mvar) dari P (MW, bisa +/-), Power Factor, dan tanda Q (+1 / -1)."""
     pf_clamped = min(1.0, max(0.0001, pf))
-    s_mva = p_mw / pf_clamped
-    q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-    q_mvar = q_mag if lagging else -q_mag
+    p_mag = abs(p_mw)
+    s_mva = p_mag / pf_clamped
+    q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+    q_mvar = q_mag if q_sign >= 0 else -q_mag
     return s_mva, q_mvar
+
+
+def _q_sign_from_scada(pilihan_q: str) -> int:
+    return 1 if pilihan_q.startswith("Positif") else -1
 
 
 def render_mvar_calculator():
@@ -20,7 +25,7 @@ def render_mvar_calculator():
     )
 
     st.title("⚡ Kalkulator Segitiga Daya")
-    st.caption("Kalkulator 3-Fasa: MW, MVAr, MVA, Arus (A), & Tegangan (kV)")
+    st.caption("Kalkulator 3-Fasa (Konvensi Tanda SCADA): MW, MVAr, MVA, Arus (A), & Tegangan (kV)")
     st.divider()
 
     col_input, col_result = st.columns([1, 1.3], gap="large")
@@ -34,6 +39,8 @@ def render_mvar_calculator():
     s_nom = 30.0
     valid = True
     error_msg = ""
+
+    scada_q_options = ["Positif (+MVAr)", "Negatif (-MVAr)"]
 
     with col_input:
         st.subheader("1. Target & Parameter Input")
@@ -65,9 +72,21 @@ def render_mvar_calculator():
         if target == "MVAr (Daya Reaktif)":
             c1, c2 = st.columns(2)
             with c1:
-                p_mw = st.number_input("Daya Aktif P (MW)", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
+                p_mw = st.number_input(
+                    "Daya Aktif P (MW) [SCADA +/-]",
+                    min_value=-1000.0,
+                    max_value=1000.0,
+                    value=20.0,
+                    step=0.5,
+                )
             with c2:
-                v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                v_kv = st.number_input(
+                    "Tegangan V (kV)",
+                    min_value=0.1,
+                    max_value=1000.0,
+                    value=150.0,
+                    step=0.5,
+                )
 
             mode_q = st.radio(
                 "Parameter Tambahan:",
@@ -75,29 +94,47 @@ def render_mvar_calculator():
                 horizontal=True,
             )
 
+            p_mag = abs(p_mw)
+
             if mode_q == "Arus Terukur (A)":
                 c3, c4 = st.columns(2)
                 with c3:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
+                    i_amp = st.number_input(
+                        "Arus I (Ampere)",
+                        min_value=0.0,
+                        max_value=10000.0,
+                        value=20.0,
+                        step=1.0,
+                    )
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_q = st.selectbox("Tanda MVAr (SCADA):", scada_q_options)
 
                 s_mva = (math.sqrt(3) * v_kv * i_amp) / 1000.0
-                if s_mva < p_mw:
+                if s_mva < p_mag:
                     valid = False
-                    error_msg = f"S terukur ({s_mva:.2f} MVA) < P ({p_mw:.2f} MW). Cek input Arus atau MW."
+                    error_msg = (
+                        f"S terukur ({s_mva:.2f} MVA) < |P| ({p_mag:.2f} MW). "
+                        f"Periksa kembali nilai Arus atau MW di SCADA."
+                    )
                 else:
-                    q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                    q_mvar = q_mag if "Lagging" in arah else -q_mag
-                    pf = (p_mw / s_mva) if s_mva > 0 else 1.0
+                    q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                    q_mvar = q_mag * _q_sign_from_scada(arah_q)
+                    pf = (p_mag / s_mva) if s_mva > 0 else 1.0
             else:
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input(
+                        "Power Factor (cos φ)",
+                        min_value=0.01,
+                        max_value=1.00,
+                        value=0.85,
+                        step=0.01,
+                        format="%.2f",
+                    )
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_q = st.selectbox("Tanda MVAr (SCADA):", scada_q_options)
 
-                s_mva, q_mvar = _calc_from_pf(p_mw, pf, "Lagging" in arah)
+                s_mva, q_mvar = _calc_from_pf(p_mw, pf, _q_sign_from_scada(arah_q))
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
         # =========================================================
@@ -114,15 +151,20 @@ def render_mvar_calculator():
                 with c1:
                     s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
                 with c2:
-                    q_mvar = st.number_input("Daya Reaktif Q (MVAr)", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
-                v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                c3, c4 = st.columns(2)
+                with c3:
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                with c4:
+                    arah_p = st.selectbox("Tanda MW (SCADA):", ["Positif (+MW)", "Negatif (-MW)"])
 
                 if abs(q_mvar) > s_mva:
                     valid = False
                     error_msg = f"|Q| ({abs(q_mvar):.2f} MVAr) tidak boleh melebihi S ({s_mva:.2f} MVA)."
                 else:
-                    p_mw = math.sqrt(max(0.0, s_mva**2 - q_mvar**2))
-                    pf = (p_mw / s_mva) if s_mva > 0 else 1.0
+                    p_mag = math.sqrt(max(0.0, s_mva**2 - q_mvar**2))
+                    p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                    pf = (p_mag / s_mva) if s_mva > 0 else 1.0
                     i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
             elif mode_p == "Dari MVA & Power Factor (cos φ)":
@@ -131,15 +173,18 @@ def render_mvar_calculator():
                     s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=25.0, step=0.5)
                 with c2:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
-                c3, c4 = st.columns(2)
+                c3, c4, c5 = st.columns(3)
                 with c3:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                with c5:
+                    arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
-                p_mw = s_mva * pf
-                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                q_mvar = q_mag if "Lagging" in arah else -q_mag
+                p_mag = s_mva * pf
+                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                q_mvar = q_mag * _q_sign_from_scada(arah_q)
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
             else:
@@ -148,16 +193,19 @@ def render_mvar_calculator():
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c2:
                     i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
-                c3, c4 = st.columns(2)
+                c3, c4, c5 = st.columns(3)
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                with c5:
+                    arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 s_mva = (math.sqrt(3) * v_kv * i_amp) / 1000.0
-                p_mw = s_mva * pf
-                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                q_mvar = q_mag if "Lagging" in arah else -q_mag
+                p_mag = s_mva * pf
+                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
         # =========================================================
         # 3. MENCARI MVA
@@ -174,42 +222,45 @@ def render_mvar_calculator():
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c2:
                     i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
-                c3, c4 = st.columns(2)
+                c3, c4, c5 = st.columns(3)
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                with c5:
+                    arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 s_mva = (math.sqrt(3) * v_kv * i_amp) / 1000.0
-                p_mw = s_mva * pf
-                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                q_mvar = q_mag if "Lagging" in arah else -q_mag
+                p_mag = s_mva * pf
+                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
             elif mode_s == "Dari MW & MVAr":
                 c1, c2 = st.columns(2)
                 with c1:
-                    p_mw = st.number_input("Daya Aktif P (MW)", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
                 with c2:
-                    q_mvar = st.number_input("Daya Reaktif Q (MVAr)", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
                 v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
-                pf = (p_mw / s_mva) if s_mva > 0 else 1.0
+                pf = (abs(p_mw) / s_mva) if s_mva > 0 else 1.0
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
             else:
                 c1, c2 = st.columns(2)
                 with c1:
-                    p_mw = st.number_input("Daya Aktif P (MW)", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
                 with c2:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 c3, c4 = st.columns(2)
                 with c3:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_q = st.selectbox("Tanda MVAr (SCADA):", scada_q_options)
 
-                s_mva, q_mvar = _calc_from_pf(p_mw, pf, "Lagging" in arah)
+                s_mva, q_mvar = _calc_from_pf(p_mw, pf, _q_sign_from_scada(arah_q))
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
 
         # =========================================================
@@ -227,29 +278,32 @@ def render_mvar_calculator():
                     s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
                 with c2:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
-                c3, c4 = st.columns(2)
+                c3, c4, c5 = st.columns(3)
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                with c5:
+                    arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
-                p_mw = s_mva * pf
-                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                q_mvar = q_mag if "Lagging" in arah else -q_mag
+                p_mag = s_mva * pf
+                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
             else:
                 c1, c2, c3 = st.columns(3)
                 with c1:
-                    p_mw = st.number_input("MW", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
                 with c2:
-                    q_mvar = st.number_input("MVAr", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
                 with c3:
                     v_kv = st.number_input("Tegangan (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
-                pf = (p_mw / s_mva) if s_mva > 0 else 1.0
+                pf = (abs(p_mw) / s_mva) if s_mva > 0 else 1.0
 
         # =========================================================
         # 5. MENCARI TEGANGAN (kV)
@@ -266,29 +320,32 @@ def render_mvar_calculator():
                     s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
                 with c2:
                     i_amp = st.number_input("Arus I (Ampere)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
-                c3, c4 = st.columns(2)
+                c3, c4, c5 = st.columns(3)
                 with c3:
                     pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
-                    arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
+                    arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
+                with c5:
+                    arah_q = st.selectbox("Tanda MVAr:", scada_q_options)
 
                 v_kv = (s_mva * 1000.0) / (math.sqrt(3) * i_amp)
-                p_mw = s_mva * pf
-                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mw**2))
-                q_mvar = q_mag if "Lagging" in arah else -q_mag
+                p_mag = s_mva * pf
+                p_mw = p_mag if arah_p.startswith("Positif") else -p_mag
+                q_mag = math.sqrt(max(0.0, s_mva**2 - p_mag**2))
+                q_mvar = q_mag * _q_sign_from_scada(arah_q)
 
             else:
                 c1, c2, c3 = st.columns(3)
                 with c1:
-                    p_mw = st.number_input("MW", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
                 with c2:
-                    q_mvar = st.number_input("MVAr", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
                 with c3:
                     i_amp = st.number_input("Arus (A)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 v_kv = (s_mva * 1000.0) / (math.sqrt(3) * i_amp)
-                pf = (p_mw / s_mva) if s_mva > 0 else 1.0
+                pf = (abs(p_mw) / s_mva) if s_mva > 0 else 1.0
 
     # =========================================================
     # OUTPUT & VISUALISASI
@@ -300,10 +357,12 @@ def render_mvar_calculator():
             st.error(f"⚠️ **Input Tidak Valid:** {error_msg}")
             return
 
-        # Margin MVA & Margin MVAr
+        p_mag = abs(p_mw)
+        q_mag = abs(q_mvar)
+
         sisa_mva = s_nom - s_mva
-        q_max = math.sqrt(max(0.0, s_nom**2 - p_mw**2)) if p_mw <= s_nom else 0.0
-        sisa_q = q_max - abs(q_mvar) if p_mw <= s_nom else -abs(q_mvar)
+        q_max = math.sqrt(max(0.0, s_nom**2 - p_mag**2)) if p_mag <= s_nom else 0.0
+        sisa_q = q_max - q_mag if p_mag <= s_nom else -q_mag
 
         persen_beban = (s_mva / s_nom) * 100.0 if s_nom > 0 else 0.0
         persen_margin_mva = (sisa_mva / s_nom) * 100.0 if s_nom > 0 else 0.0
@@ -331,7 +390,7 @@ def render_mvar_calculator():
         b2.metric(
             "Sisa Margin MVAr",
             f"{sisa_q:.2f} MVAr",
-            delta=f"Maks: ±{q_max:.2f} MVAr",
+            delta=f"Batas: ±{q_max:.2f} MVAr",
             delta_color="normal" if sisa_q >= 0 else "inverse",
         )
         b3.metric(
@@ -345,7 +404,7 @@ def render_mvar_calculator():
         if sisa_mva < 0:
             st.error(
                 f"🚨 **ALERT OVERLOAD MVA:** Beban **{s_mva:.2f} MVA** ({persen_beban:.1f}%) "
-                f"melebihi kapasitas **{s_nom:.0f} MVA** — Sisa Margin MVA minus **{sisa_mva:.2f} MVA**."
+                f"melebihi kapasitas **{s_nom:.0f} MVA** — Sisa Margin MVA **{sisa_mva:.2f} MVA**."
             )
         elif persen_margin_mva <= 15.0:
             st.warning(
@@ -360,8 +419,8 @@ def render_mvar_calculator():
 
         if sisa_q < 0:
             st.error(
-                f"🚨 **ALERT MARGIN MVAR TERLAMPAUI:** Daya reaktif **|{q_mvar:.2f}| MVAr** "
-                f"melebihi batas **±{q_max:.2f} MVAr** pada MW saat ini — Sisa Margin MVAr **{sisa_q:.2f} MVAr**."
+                f"🚨 **ALERT MARGIN MVAR TERLAMPAUI:** |MVAr| **{q_mag:.2f} MVAr** "
+                f"melebihi batas **±{q_max:.2f} MVAr** pada |MW| **{p_mag:.2f} MW** — Sisa Margin MVAr **{sisa_q:.2f} MVAr**."
             )
         elif q_max > 0 and persen_margin_mvar <= 15.0:
             st.warning(
@@ -374,7 +433,7 @@ def render_mvar_calculator():
                 f"(Batas aman reaktif saat ini: **±{q_max:.2f} MVAr**)."
             )
 
-        # Diagram Segitiga Daya
+        # Diagram Segitiga Daya (Mengikuti Tanda +/- SCADA)
         fig = go.Figure()
 
         fig.add_trace(
@@ -395,7 +454,7 @@ def render_mvar_calculator():
                 mode="lines+markers+text",
                 name=f"Q = {q_mvar:.2f} MVAr",
                 text=["", f"Q = {q_mvar:.2f} MVAr"],
-                textposition="middle right",
+                textposition="middle right" if p_mw >= 0 else "middle left",
                 line=dict(color="#F59E0B", width=4),
             )
         )
@@ -406,20 +465,23 @@ def render_mvar_calculator():
                 mode="lines+markers+text",
                 name=f"S = {s_mva:.2f} MVA",
                 text=["", f"S = {s_mva:.2f} MVA"],
-                textposition="top left" if q_mvar >= 0 else "bottom left",
+                textposition="top left" if (p_mw >= 0 and q_mvar >= 0) else "bottom right",
                 line=dict(color="#EF4444", width=4, dash="dash"),
             )
         )
 
-        max_axis = max(s_nom, s_mva, p_mw, abs(q_mvar), 10.0) * 1.2
-        y_range = [-max_axis * 0.25, max_axis] if q_mvar >= 0 else [-max_axis, max_axis * 0.25]
+        span = max(s_nom, s_mva, p_mag, q_mag, 10.0) * 1.2
+        x_min = -span if p_mw < 0 else -span * 0.15
+        x_max = span if p_mw >= 0 else span * 0.15
+        y_min = -span if q_mvar < 0 else -span * 0.25
+        y_max = span if q_mvar >= 0 else span * 0.25
 
         fig.update_layout(
-            title="Diagram Segitiga Daya Real-Time",
-            xaxis_title="Daya Aktif P (MW)",
-            yaxis_title="Daya Reaktif Q (MVAr)",
-            xaxis=dict(range=[-max_axis * 0.1, max_axis], zeroline=True),
-            yaxis=dict(range=y_range, zeroline=True),
+            title="Diagram Segitiga Daya Real-Time (Tanda SCADA)",
+            xaxis_title="Daya Aktif P (MW) [SCADA +/-]",
+            yaxis_title="Daya Reaktif Q (MVAr) [SCADA +/-]",
+            xaxis=dict(range=[x_min, x_max], zeroline=True),
+            yaxis=dict(range=[y_min, y_max], zeroline=True),
             height=330,
             margin=dict(l=20, r=20, t=45, b=20),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
