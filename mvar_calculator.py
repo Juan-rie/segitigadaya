@@ -95,7 +95,7 @@ def render_mvar_calculator():
                     "Power Factor (cos φ)",
                     min_value=0.01,
                     max_value=1.00,
-                    value=0.90,
+                    value=0.85,
                     step=0.01,
                     format="%.2f",
                 )
