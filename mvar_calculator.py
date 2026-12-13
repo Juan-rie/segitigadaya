@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 
 def render_mvar_calculator():
     st.set_page_config(
-        page_title="Kalkulator Segitiga Daya (MVAr)",
+        page_title="Kalkulator Segitiga Daya",
         page_icon="⚡",
         layout="wide",
     )
