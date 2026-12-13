@@ -300,9 +300,14 @@ def render_mvar_calculator():
             st.error(f"⚠️ **Input Tidak Valid:** {error_msg}")
             return
 
+        # Margin MVA & Margin MVAr
+        sisa_mva = s_nom - s_mva
         q_max = math.sqrt(max(0.0, s_nom**2 - p_mw**2)) if p_mw <= s_nom else 0.0
         sisa_q = q_max - abs(q_mvar) if p_mw <= s_nom else -abs(q_mvar)
+
         persen_beban = (s_mva / s_nom) * 100.0 if s_nom > 0 else 0.0
+        persen_margin_mva = (sisa_mva / s_nom) * 100.0 if s_nom > 0 else 0.0
+        persen_margin_mvar = (sisa_q / q_max) * 100.0 if q_max > 0 else 0.0
         sudut_phi = math.degrees(math.acos(min(1.0, max(-1.0, pf))))
 
         # Baris Metrik Utama (5 Besaran Utama)
@@ -315,24 +320,58 @@ def render_mvar_calculator():
 
         st.markdown("")
 
-        # Baris Info Tambahan
+        # Baris Margin MVA, Margin MVAr, & Info Sekunder
         b1, b2, b3 = st.columns(3)
-        b1.metric("Power Factor (cos φ)", f"{pf:.3f}")
-        b2.metric("Sudut Fasa (φ)", f"{sudut_phi:.1f}°")
-        b3.metric("Sisa Margin MVAr", f"{sisa_q:.2f} MVAr", f"Maks: ±{q_max:.2f}")
+        b1.metric(
+            "Sisa Margin MVA",
+            f"{sisa_mva:.2f} MVA",
+            delta=f"{persen_margin_mva:.1f}% dari {s_nom:.0f} MVA",
+            delta_color="normal" if sisa_mva >= 0 else "inverse",
+        )
+        b2.metric(
+            "Sisa Margin MVAr",
+            f"{sisa_q:.2f} MVAr",
+            delta=f"Maks: ±{q_max:.2f} MVAr",
+            delta_color="normal" if sisa_q >= 0 else "inverse",
+        )
+        b3.metric(
+            "Power Factor (cos φ)",
+            f"{pf:.3f}",
+            delta=f"Sudut φ: {sudut_phi:.1f}°",
+            delta_color="off",
+        )
 
-        if persen_beban > 100.0:
+        # --- ALERT MARGIN MVA & MARGIN MVAR ---
+        if sisa_mva < 0:
             st.error(
-                f"🚨 **OVERLOAD TRAFO!** Beban **{s_mva:.2f} MVA** ({persen_beban:.1f}%) "
-                f"melebihi kapasitas nominal **{s_nom:.0f} MVA**."
+                f"🚨 **ALERT OVERLOAD MVA:** Beban **{s_mva:.2f} MVA** ({persen_beban:.1f}%) "
+                f"melebihi kapasitas **{s_nom:.0f} MVA** — Sisa Margin MVA minus **{sisa_mva:.2f} MVA**."
             )
-        elif persen_beban >= 85.0:
+        elif persen_margin_mva <= 15.0:
             st.warning(
-                f"⚠️ **BEBAN TINGGI:** Pembebanan **{persen_beban:.1f}%** dari kapasitas **{s_nom:.0f} MVA**."
+                f"⚠️ **ALERT MARGIN MVA MENIPIS:** Sisa Margin MVA hanya **{sisa_mva:.2f} MVA** "
+                f"({persen_margin_mva:.1f}% dari kapasitas **{s_nom:.0f} MVA**)."
             )
         else:
             st.success(
-                f"✅ **OPERASI NORMAL:** Pembebanan **{persen_beban:.1f}%** dari kapasitas **{s_nom:.0f} MVA**."
+                f"✅ **MARGIN MVA AMAN:** Sisa Margin MVA **{sisa_mva:.2f} MVA** "
+                f"({persen_margin_mva:.1f}% tersisa dari kapasitas **{s_nom:.0f} MVA**)."
+            )
+
+        if sisa_q < 0:
+            st.error(
+                f"🚨 **ALERT MARGIN MVAR TERLAMPAUI:** Daya reaktif **|{q_mvar:.2f}| MVAr** "
+                f"melebihi batas **±{q_max:.2f} MVAr** pada MW saat ini — Sisa Margin MVAr **{sisa_q:.2f} MVAr**."
+            )
+        elif q_max > 0 and persen_margin_mvar <= 15.0:
+            st.warning(
+                f"⚠️ **ALERT MARGIN MVAR MENIPIS:** Sisa Margin MVAr hanya **{sisa_q:.2f} MVAr** "
+                f"({persen_margin_mvar:.1f}% dari batas **±{q_max:.2f} MVAr**)."
+            )
+        else:
+            st.info(
+                f"ℹ️ **MARGIN MVAR:** Sisa Margin MVAr **{sisa_q:.2f} MVAr** "
+                f"(Batas aman reaktif saat ini: **±{q_max:.2f} MVAr**)."
             )
 
         # Diagram Segitiga Daya
