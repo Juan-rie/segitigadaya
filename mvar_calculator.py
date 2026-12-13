@@ -30,7 +30,7 @@ def render_mvar_calculator():
     s_mva = 0.0
     i_amp = 0.0
     v_kv = 150.0
-    pf = 0.90
+    pf = 0.85
     s_nom = 30.0
     valid = True
     error_msg = ""
