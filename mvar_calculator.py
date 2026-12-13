@@ -2,6 +2,14 @@ import math
 import plotly.graph_objects as go
 import streamlit as st
 
+DEFAULT_V_KV = 150.0
+DEFAULT_I_AMP = 20.0
+DEFAULT_PF = 0.85
+DEFAULT_S_NOM = 30.0
+DEFAULT_S_MVA = round((math.sqrt(3) * DEFAULT_V_KV * DEFAULT_I_AMP) / 1000.0, 2)  # ~5.20 MVA
+DEFAULT_P_MW = round(DEFAULT_S_MVA * DEFAULT_PF, 2)  # ~4.42 MW
+DEFAULT_Q_MVAR = round(math.sqrt(max(0.0, DEFAULT_S_MVA**2 - DEFAULT_P_MW**2)), 2)  # ~2.74 MVAr
+
 
 def _calc_from_pf(p_mw: float, pf: float, q_sign: int) -> tuple[float, float]:
     """Menghitung (s_mva, q_mvar) dari P (MW, bisa +/-), Power Factor, dan tanda Q (+1 / -1)."""
@@ -30,13 +38,13 @@ def render_mvar_calculator():
 
     col_input, col_result = st.columns([1, 1.3], gap="large")
 
-    p_mw = 0.0
-    q_mvar = 0.0
-    s_mva = 0.0
-    i_amp = 20.0
-    v_kv = 150.0
-    pf = 0.85
-    s_nom = 30.0
+    p_mw = DEFAULT_P_MW
+    q_mvar = DEFAULT_Q_MVAR
+    s_mva = DEFAULT_S_MVA
+    i_amp = DEFAULT_I_AMP
+    v_kv = DEFAULT_V_KV
+    pf = DEFAULT_PF
+    s_nom = DEFAULT_S_NOM
     valid = True
     error_msg = ""
 
@@ -60,7 +68,7 @@ def render_mvar_calculator():
             "Kapasitas Nominal Trafo (MVA)",
             min_value=1.0,
             max_value=1000.0,
-            value=30.0,
+            value=DEFAULT_S_NOM,
             step=5.0,
         )
 
@@ -76,15 +84,15 @@ def render_mvar_calculator():
                     "Daya Aktif P (MW) [SCADA +/-]",
                     min_value=-1000.0,
                     max_value=1000.0,
-                    value=20.0,
-                    step=0.5,
+                    value=DEFAULT_P_MW,
+                    step=0.1,
                 )
             with c2:
                 v_kv = st.number_input(
                     "Tegangan V (kV)",
                     min_value=0.1,
                     max_value=1000.0,
-                    value=150.0,
+                    value=DEFAULT_V_KV,
                     step=0.5,
                 )
 
@@ -103,7 +111,7 @@ def render_mvar_calculator():
                         "Arus I (Ampere)",
                         min_value=0.0,
                         max_value=10000.0,
-                        value=20.0,
+                        value=DEFAULT_I_AMP,
                         step=1.0,
                     )
                 with c4:
@@ -127,7 +135,7 @@ def render_mvar_calculator():
                         "Power Factor (cos φ)",
                         min_value=0.01,
                         max_value=1.00,
-                        value=0.85,
+                        value=DEFAULT_PF,
                         step=0.01,
                         format="%.2f",
                     )
@@ -149,12 +157,12 @@ def render_mvar_calculator():
             if mode_p == "Dari MVA & MVAr":
                 c1, c2 = st.columns(2)
                 with c1:
-                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
+                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=DEFAULT_S_MVA, step=0.1)
                 with c2:
-                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_Q_MVAR, step=0.1)
                 c3, c4 = st.columns(2)
                 with c3:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c4:
                     arah_p = st.selectbox("Tanda MW (SCADA):", ["Positif (+MW)", "Negatif (-MW)"])
 
@@ -170,12 +178,12 @@ def render_mvar_calculator():
             elif mode_p == "Dari MVA & Power Factor (cos φ)":
                 c1, c2 = st.columns(2)
                 with c1:
-                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=25.0, step=0.5)
+                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=DEFAULT_S_MVA, step=0.1)
                 with c2:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 c3, c4, c5 = st.columns(3)
                 with c3:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c4:
                     arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
                 with c5:
@@ -190,12 +198,12 @@ def render_mvar_calculator():
             else:
                 c1, c2 = st.columns(2)
                 with c1:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=DEFAULT_I_AMP, step=1.0)
                 c3, c4, c5 = st.columns(3)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
                     arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
                 with c5:
@@ -219,12 +227,12 @@ def render_mvar_calculator():
             if mode_s == "Dari Tegangan & Arus (3-Fasa)":
                 c1, c2 = st.columns(2)
                 with c1:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=DEFAULT_I_AMP, step=1.0)
                 c3, c4, c5 = st.columns(3)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
                     arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
                 with c5:
@@ -239,10 +247,10 @@ def render_mvar_calculator():
             elif mode_s == "Dari MW & MVAr":
                 c1, c2 = st.columns(2)
                 with c1:
-                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_P_MW, step=0.1)
                 with c2:
-                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
-                v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    q_mvar = st.number_input("Daya Reaktif Q (MVAr) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_Q_MVAR, step=0.1)
+                v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 pf = (abs(p_mw) / s_mva) if s_mva > 0 else 1.0
@@ -251,12 +259,12 @@ def render_mvar_calculator():
             else:
                 c1, c2 = st.columns(2)
                 with c1:
-                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("Daya Aktif P (MW) [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_P_MW, step=0.1)
                 with c2:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 c3, c4 = st.columns(2)
                 with c3:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 with c4:
                     arah_q = st.selectbox("Tanda MVAr (SCADA):", scada_q_options)
 
@@ -275,12 +283,12 @@ def render_mvar_calculator():
             if mode_i == "Dari MVA & Tegangan (kV)":
                 c1, c2 = st.columns(2)
                 with c1:
-                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
+                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=DEFAULT_S_MVA, step=0.1)
                 with c2:
-                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
                 c3, c4, c5 = st.columns(3)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
                     arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
                 with c5:
@@ -295,11 +303,11 @@ def render_mvar_calculator():
             else:
                 c1, c2, c3 = st.columns(3)
                 with c1:
-                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_P_MW, step=0.1)
                 with c2:
-                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_Q_MVAR, step=0.1)
                 with c3:
-                    v_kv = st.number_input("Tegangan (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
+                    v_kv = st.number_input("Tegangan (kV)", min_value=0.1, max_value=1000.0, value=DEFAULT_V_KV, step=0.5)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 i_amp = (s_mva * 1000.0) / (math.sqrt(3) * v_kv)
@@ -317,12 +325,12 @@ def render_mvar_calculator():
             if mode_v == "Dari MVA & Arus (A)":
                 c1, c2 = st.columns(2)
                 with c1:
-                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
+                    s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=DEFAULT_S_MVA, step=0.1)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.1, max_value=10000.0, value=DEFAULT_I_AMP, step=1.0)
                 c3, c4, c5 = st.columns(3)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=DEFAULT_PF, step=0.01, format="%.2f")
                 with c4:
                     arah_p = st.selectbox("Tanda MW:", ["Positif (+MW)", "Negatif (-MW)"])
                 with c5:
@@ -337,11 +345,11 @@ def render_mvar_calculator():
             else:
                 c1, c2, c3 = st.columns(3)
                 with c1:
-                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=20.0, step=0.5)
+                    p_mw = st.number_input("MW [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_P_MW, step=0.1)
                 with c2:
-                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
+                    q_mvar = st.number_input("MVAr [SCADA +/-]", min_value=-1000.0, max_value=1000.0, value=DEFAULT_Q_MVAR, step=0.1)
                 with c3:
-                    i_amp = st.number_input("Arus (A)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
+                    i_amp = st.number_input("Arus (A)", min_value=0.1, max_value=10000.0, value=DEFAULT_I_AMP, step=1.0)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 v_kv = (s_mva * 1000.0) / (math.sqrt(3) * i_amp)
@@ -369,7 +377,6 @@ def render_mvar_calculator():
         persen_margin_mvar = (sisa_q / q_max) * 100.0 if q_max > 0 else 0.0
         sudut_phi = math.degrees(math.acos(min(1.0, max(-1.0, pf))))
 
-        # Baris Metrik Utama (5 Besaran Utama)
         k1, k2, k3, k4, k5 = st.columns(5)
         k1.metric("MW", f"{p_mw:.2f}", delta="Target" if "MW" in target else None)
         k2.metric("MVAr", f"{q_mvar:.2f}", delta="Target" if "MVAr" in target else None)
@@ -379,7 +386,6 @@ def render_mvar_calculator():
 
         st.markdown("")
 
-        # Baris Margin MVA, Margin MVAr, & Info Sekunder
         b1, b2, b3 = st.columns(3)
         b1.metric(
             "Sisa Margin MVA",
@@ -400,7 +406,6 @@ def render_mvar_calculator():
             delta_color="off",
         )
 
-        # --- ALERT MARGIN MVA & MARGIN MVAR ---
         if sisa_mva < 0:
             st.error(
                 f"🚨 **ALERT OVERLOAD MVA:** Beban **{s_mva:.2f} MVA** ({persen_beban:.1f}%) "
@@ -433,7 +438,6 @@ def render_mvar_calculator():
                 f"(Batas aman reaktif saat ini: **±{q_max:.2f} MVAr**)."
             )
 
-        # Diagram Segitiga Daya (Mengikuti Tanda +/- SCADA)
         fig = go.Figure()
 
         fig.add_trace(
