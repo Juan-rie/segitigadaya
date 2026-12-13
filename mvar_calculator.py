@@ -28,7 +28,7 @@ def render_mvar_calculator():
     p_mw = 0.0
     q_mvar = 0.0
     s_mva = 0.0
-    i_amp = 0.0
+    i_amp = 20.0
     v_kv = 150.0
     pf = 0.85
     s_nom = 30.0
@@ -78,7 +78,7 @@ def render_mvar_calculator():
             if mode_q == "Arus Terukur (A)":
                 c3, c4 = st.columns(2)
                 with c3:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=85.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -93,7 +93,7 @@ def render_mvar_calculator():
             else:
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -147,10 +147,10 @@ def render_mvar_calculator():
                 with c1:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=85.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -173,10 +173,10 @@ def render_mvar_calculator():
                 with c1:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=85.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.0, max_value=10000.0, value=20.0, step=1.0)
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -202,7 +202,7 @@ def render_mvar_calculator():
                 with c1:
                     p_mw = st.number_input("Daya Aktif P (MW)", min_value=0.0, max_value=1000.0, value=20.0, step=0.5)
                 with c2:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 c3, c4 = st.columns(2)
                 with c3:
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
@@ -229,7 +229,7 @@ def render_mvar_calculator():
                     v_kv = st.number_input("Tegangan V (kV)", min_value=0.1, max_value=1000.0, value=150.0, step=0.5)
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -265,10 +265,10 @@ def render_mvar_calculator():
                 with c1:
                     s_mva = st.number_input("Daya Semu S (MVA)", min_value=0.0, max_value=1000.0, value=22.08, step=0.5)
                 with c2:
-                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.1, max_value=10000.0, value=85.0, step=1.0)
+                    i_amp = st.number_input("Arus I (Ampere)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
                 c3, c4 = st.columns(2)
                 with c3:
-                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.90, step=0.01, format="%.2f")
+                    pf = st.number_input("Power Factor (cos φ)", min_value=0.01, max_value=1.00, value=0.85, step=0.01, format="%.2f")
                 with c4:
                     arah = st.selectbox("Sifat Beban:", ["Lagging (+MVAr)", "Leading (-MVAr)"])
 
@@ -284,7 +284,7 @@ def render_mvar_calculator():
                 with c2:
                     q_mvar = st.number_input("MVAr", min_value=-1000.0, max_value=1000.0, value=9.36, step=0.5)
                 with c3:
-                    i_amp = st.number_input("Arus (A)", min_value=0.1, max_value=10000.0, value=85.0, step=1.0)
+                    i_amp = st.number_input("Arus (A)", min_value=0.1, max_value=10000.0, value=20.0, step=1.0)
 
                 s_mva = math.sqrt(p_mw**2 + q_mvar**2)
                 v_kv = (s_mva * 1000.0) / (math.sqrt(3) * i_amp)
